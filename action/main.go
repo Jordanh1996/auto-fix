@@ -50,13 +50,18 @@ func ReadInputs() (Inputs, error) {
 		branchName = "main"
 	}
 
+	commitHash := os.Getenv("INPUT_COMMIT_HASH")
+	if commitHash == "" {
+		commitHash = os.Getenv("GITHUB_SHA")
+	}
+
 	in := Inputs{
 		ComponentName:   os.Getenv("INPUT_COMPONENT_NAME"),
 		AffectedVersion: os.Getenv("INPUT_AFFECTED_VERSION"),
 		FixVersion:      os.Getenv("INPUT_FIX_VERSION"),
 		GitHubToken:     os.Getenv("INPUT_GITHUB_TOKEN"),
 		BranchName:      branchName,
-		CommitHash:      os.Getenv("INPUT_COMMIT_HASH"),
+		CommitHash:      commitHash,
 		WorkspaceDir:    os.Getenv("GITHUB_WORKSPACE"),
 		LogLevel:        os.Getenv("INPUT_LOG_LEVEL"),
 	}
@@ -80,7 +85,6 @@ func (in Inputs) validate() error {
 		"affected_version": in.AffectedVersion,
 		"fix_version":      in.FixVersion,
 		"github_token":     in.GitHubToken,
-		"commit_hash":      in.CommitHash,
 	}
 	for name, val := range required {
 		if val == "" {

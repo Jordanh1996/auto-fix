@@ -19,8 +19,8 @@ inputs:
     required: false
     default: 'main'
   commit_hash:
-    description: 'Exact commit the scan ran against. The fix branch is created from this commit.'
-    required: true
+    description: 'Exact commit the scan ran against. The fix branch is created from this commit. Defaults to GITHUB_SHA.'
+    required: false
   log_level:
     description: 'Log verbosity level: DEBUG, INFO, WARN, ERROR'
     required: false
