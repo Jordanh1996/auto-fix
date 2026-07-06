@@ -15,8 +15,9 @@ inputs:
     description: 'GitHub token with write access to the target repository'
     required: true
   branch_name:
-    description: 'Branch the vulnerability was detected on. Used as the PR base.'
-    required: true
+    description: 'Branch the vulnerability was detected on. Used as the PR base. Defaults to "main".'
+    required: false
+    default: 'main'
   commit_hash:
     description: 'Exact commit the scan ran against. The fix branch is created from this commit.'
     required: true

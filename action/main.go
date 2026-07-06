@@ -45,12 +45,17 @@ type Inputs struct {
 func ReadInputs() (Inputs, error) {
 	initLogger()
 
+	branchName := os.Getenv("INPUT_BRANCH_NAME")
+	if branchName == "" {
+		branchName = "main"
+	}
+
 	in := Inputs{
 		ComponentName:   os.Getenv("INPUT_COMPONENT_NAME"),
 		AffectedVersion: os.Getenv("INPUT_AFFECTED_VERSION"),
 		FixVersion:      os.Getenv("INPUT_FIX_VERSION"),
 		GitHubToken:     os.Getenv("INPUT_GITHUB_TOKEN"),
-		BranchName:      os.Getenv("INPUT_BRANCH_NAME"),
+		BranchName:      branchName,
 		CommitHash:      os.Getenv("INPUT_COMMIT_HASH"),
 		WorkspaceDir:    os.Getenv("GITHUB_WORKSPACE"),
 		LogLevel:        os.Getenv("INPUT_LOG_LEVEL"),
@@ -75,7 +80,6 @@ func (in Inputs) validate() error {
 		"affected_version": in.AffectedVersion,
 		"fix_version":      in.FixVersion,
 		"github_token":     in.GitHubToken,
-		"branch_name":      in.BranchName,
 		"commit_hash":      in.CommitHash,
 	}
 	for name, val := range required {
