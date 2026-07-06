@@ -2,10 +2,6 @@ name: JFrog Auto-Fix
 description: Automatically creates a fix PR for a vulnerable dependency identified by JFrog
 
 inputs:
-  version:
-    description: 'JFrog Auto-Fix version to download. Defaults to the latest release.'
-    required: false
-    default: '[RELEASE]'
   component_name:
     description: 'Dependency to fix. Maven format: "groupId:artifactId". NPM format: "packageName".'
     required: true
@@ -42,10 +38,17 @@ runs:
         ref: ${{ inputs.commit_hash }}
         token: ${{ inputs.github_token }}
 
-    - name: Download JFrog Auto-Fix
+    - name: Set up Go
+      uses: actions/setup-go@v5
+      with:
+        go-version-file: ${{ github.action_path }}/go.mod
+        cache-dependency-path: ${{ github.action_path }}/go.sum
+
+    - name: Build JFrog Auto-Fix
       shell: bash
       run: |
-        bash ${{ github.action_path }}/getAutoFix.sh ${{ inputs.version }}
+        cd ${{ github.action_path }}
+        go build -o ${{ github.action_path }}/jfrog-auto-fix .
 
     - name: Run JFrog Auto-Fix
       shell: bash
@@ -57,4 +60,4 @@ runs:
         INPUT_BRANCH_NAME: ${{ inputs.branch_name }}
         INPUT_COMMIT_HASH: ${{ inputs.commit_hash }}
         INPUT_LOG_LEVEL: ${{ inputs.log_level }}
-      run: ./jfrog-auto-fix
+      run: ${{ github.action_path }}/jfrog-auto-fix
