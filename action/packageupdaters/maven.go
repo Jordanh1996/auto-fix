@@ -3,11 +3,12 @@ package packageupdaters
 import (
 	"bytes"
 	"encoding/xml"
-	"errors"
 	"fmt"
 	"os"
 	"regexp"
 	"strings"
+
+	"github.com/jfrog/jfrog-client-go/utils/log"
 )
 
 const (
@@ -52,17 +53,17 @@ func (m *MavenPackageUpdater) UpdateDependency(details *FixDetails) error {
 		return err
 	}
 
-	var errs error
-	var failingDescriptors []string
+	var succeeded int
 	for _, pomPath := range details.DescriptorPaths {
 		if fixErr := m.updatePomFile(pomPath, groupId, artifactId, details.FixVersion); fixErr != nil {
-			errs = errors.Join(errs, fmt.Errorf("failed to fix '%s' in '%s': %w", details.ComponentName, pomPath, fixErr))
-			failingDescriptors = append(failingDescriptors, pomPath)
+			log.Warn(fmt.Sprintf("Failed to fix '%s' in '%s': %v", details.ComponentName, pomPath, fixErr))
+			continue
 		}
+		succeeded++
 	}
 
-	if errs != nil {
-		return fmt.Errorf("errors updating '%s' in [%s]: %w", details.ComponentName, strings.Join(failingDescriptors, ", "), errs)
+	if succeeded == 0 {
+		return fmt.Errorf("failed to update '%s' in any of the %d descriptor file(s)", details.ComponentName, len(details.DescriptorPaths))
 	}
 	return nil
 }

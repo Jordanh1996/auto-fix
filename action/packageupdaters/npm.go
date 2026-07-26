@@ -8,6 +8,8 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+
+	"github.com/jfrog/jfrog-client-go/utils/log"
 )
 
 const (
@@ -45,16 +47,16 @@ func (npm *NpmPackageUpdater) UpdateDependency(details *FixDetails) error {
 		return fmt.Errorf("failed to get current working directory: %w", err)
 	}
 
-	var errs error
-	var failingDescriptors []string
+	var succeeded int
 	for _, descriptorPath := range details.DescriptorPaths {
 		if fixErr := npm.fixAndRegenerateLock(details, descriptorPath, originalWd); fixErr != nil {
-			errs = errors.Join(errs, fmt.Errorf("failed to fix '%s' in '%s': %w", details.ComponentName, descriptorPath, fixErr))
-			failingDescriptors = append(failingDescriptors, descriptorPath)
+			log.Warn(fmt.Sprintf("Failed to fix '%s' in '%s': %v", details.ComponentName, descriptorPath, fixErr))
+			continue
 		}
+		succeeded++
 	}
-	if errs != nil {
-		return fmt.Errorf("errors updating '%s' in [%s]: %w", details.ComponentName, strings.Join(failingDescriptors, ", "), errs)
+	if succeeded == 0 {
+		return fmt.Errorf("failed to update '%s' in any of the %d descriptor file(s)", details.ComponentName, len(details.DescriptorPaths))
 	}
 	return nil
 }
