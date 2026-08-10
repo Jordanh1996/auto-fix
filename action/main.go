@@ -110,15 +110,28 @@ func Run(ctx context.Context, in Inputs) error {
 		}
 	}
 
-	log.Info(fmt.Sprintf("Scanning project to locate '%s@%s' in dependency tree...", in.ComponentName, in.AffectedVersion))
-	descriptorPaths, err := FindDescriptorPaths(in.WorkspaceDir, in.ComponentName, in.AffectedVersion)
+	log.Info(fmt.Sprintf("Checking for a Dockerfile with base image '%s'...", in.ComponentName))
+	dockerfilePaths, err := FindDockerfilePaths(in.WorkspaceDir, in.ComponentName)
 	if err != nil {
 		return err
 	}
 
-	updater, err := newUpdater(in.ComponentName)
-	if err != nil {
-		return err
+	var descriptorPaths []string
+	var updater packageupdaters.PackageUpdater
+	if len(dockerfilePaths) > 0 {
+		log.Debug(fmt.Sprintf("Matched base image '%s' in %d Dockerfile(s): %v", in.ComponentName, len(dockerfilePaths), dockerfilePaths))
+		descriptorPaths = dockerfilePaths
+		updater = &packageupdaters.DockerPackageUpdater{}
+	} else {
+		log.Info(fmt.Sprintf("Scanning project to locate '%s@%s' in dependency tree...", in.ComponentName, in.AffectedVersion))
+		descriptorPaths, err = FindDescriptorPaths(in.WorkspaceDir, in.ComponentName, in.AffectedVersion)
+		if err != nil {
+			return err
+		}
+		updater, err = newUpdater(in.ComponentName)
+		if err != nil {
+			return err
+		}
 	}
 	log.Debug(fmt.Sprintf("Selected updater for component '%s'", in.ComponentName))
 
