@@ -125,8 +125,20 @@ func splitProjectPath(path string) (owner, name string) {
 	return path[:i], path[i+1:]
 }
 
+// canonicalizeComponentName maps an Xray/JPD Maven id
+// ("public:groupId:artifactId") to the coordinates auto-fix looks up in the SBOM
+// ("groupId:artifactId"). GitHub already sends the latter; local Create PR sends the former.
+func canonicalizeComponentName(name string) string {
+	parts := strings.Split(name, ":")
+	if len(parts) == 3 {
+		return parts[1] + ":" + parts[2]
+	}
+	return name
+}
+
 // Run is the main action logic.
 func Run(ctx context.Context, in Inputs) error {
+	in.ComponentName = canonicalizeComponentName(in.ComponentName)
 	log.Debug(fmt.Sprintf("Log level: %s", in.LogLevel))
 	log.Info(fmt.Sprintf("Starting auto-fix for component '%s' (%s → %s) in %s/%s",
 		in.ComponentName, in.AffectedVersion, in.FixVersion, in.RepoOwner, in.RepoName))
