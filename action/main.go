@@ -66,7 +66,10 @@ func ReadInputs() (Inputs, error) {
 		LogLevel:        os.Getenv("INPUT_LOG_LEVEL"),
 	}
 
-	repo := os.Getenv("GITHUB_REPOSITORY")
+	repo := os.Getenv("INPUT_REPOSITORY")
+	if repo == "" {
+		repo = os.Getenv("GITHUB_REPOSITORY")
+	}
 	parts := strings.SplitN(repo, "/", 2)
 	if len(parts) == 2 {
 		in.RepoOwner = parts[0]
