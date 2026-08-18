@@ -34,6 +34,9 @@ type Inputs struct {
 	AffectedVersion string
 	FixVersion      string
 	GitHubToken     string
+	GitLabToken     string
+	GitLabHost      string
+	GitLabProject   string
 	RepoOwner       string
 	RepoName        string
 	BranchName      string
@@ -45,32 +48,32 @@ type Inputs struct {
 func ReadInputs() (Inputs, error) {
 	initLogger()
 
-	branchName := os.Getenv("INPUT_BRANCH_NAME")
-	if branchName == "" {
-		branchName = "main"
-	}
-
-	commitHash := os.Getenv("INPUT_COMMIT_HASH")
-	if commitHash == "" {
-		commitHash = os.Getenv("GITHUB_SHA")
-	}
+	branchName := firstNonEmpty(os.Getenv("INPUT_BRANCH_NAME"), os.Getenv("CI_DEFAULT_BRANCH"), "main")
+	commitHash := firstNonEmpty(os.Getenv("INPUT_COMMIT_HASH"), os.Getenv("GITHUB_SHA"), os.Getenv("CI_COMMIT_SHA"))
+	workspace := firstNonEmpty(os.Getenv("GITHUB_WORKSPACE"), os.Getenv("CI_PROJECT_DIR"))
 
 	in := Inputs{
 		ComponentName:   os.Getenv("INPUT_COMPONENT_NAME"),
 		AffectedVersion: os.Getenv("INPUT_AFFECTED_VERSION"),
 		FixVersion:      os.Getenv("INPUT_FIX_VERSION"),
 		GitHubToken:     os.Getenv("INPUT_GITHUB_TOKEN"),
+		GitLabToken:     firstNonEmpty(os.Getenv("INPUT_GITLAB_TOKEN"), os.Getenv("JF_GIT_TOKEN")),
+		GitLabHost:      firstNonEmpty(os.Getenv("INPUT_GITLAB_HOST"), os.Getenv("CI_SERVER_URL"), "https://gitlab.com"),
+		GitLabProject:   firstNonEmpty(os.Getenv("INPUT_GITLAB_PROJECT"), os.Getenv("CI_PROJECT_PATH")),
 		BranchName:      branchName,
 		CommitHash:      commitHash,
-		WorkspaceDir:    os.Getenv("GITHUB_WORKSPACE"),
+		WorkspaceDir:    workspace,
 		LogLevel:        os.Getenv("INPUT_LOG_LEVEL"),
 	}
 
-	repo := os.Getenv("GITHUB_REPOSITORY")
-	parts := strings.SplitN(repo, "/", 2)
-	if len(parts) == 2 {
-		in.RepoOwner = parts[0]
-		in.RepoName = parts[1]
+	if repo := os.Getenv("GITHUB_REPOSITORY"); repo != "" {
+		parts := strings.SplitN(repo, "/", 2)
+		if len(parts) == 2 {
+			in.RepoOwner = parts[0]
+			in.RepoName = parts[1]
+		}
+	} else if in.GitLabProject != "" {
+		in.RepoOwner, in.RepoName = splitProjectPath(in.GitLabProject)
 	}
 
 	if err := in.validate(); err != nil {
@@ -84,17 +87,42 @@ func (in Inputs) validate() error {
 		"component_name":   in.ComponentName,
 		"affected_version": in.AffectedVersion,
 		"fix_version":      in.FixVersion,
-		"github_token":     in.GitHubToken,
+	}
+	if in.GitLabToken == "" {
+		required["github_token"] = in.GitHubToken
 	}
 	for name, val := range required {
 		if val == "" {
 			return fmt.Errorf("missing required input: %s", name)
 		}
 	}
+	if in.GitLabToken != "" {
+		if in.GitLabProject == "" && (in.RepoOwner == "" || in.RepoName == "") {
+			return fmt.Errorf("could not determine GitLab project from CI_PROJECT_PATH")
+		}
+		return nil
+	}
 	if in.RepoOwner == "" || in.RepoName == "" {
 		return fmt.Errorf("could not determine repository owner/name from GITHUB_REPOSITORY")
 	}
 	return nil
+}
+
+func firstNonEmpty(values ...string) string {
+	for _, v := range values {
+		if v != "" {
+			return v
+		}
+	}
+	return ""
+}
+
+func splitProjectPath(path string) (owner, name string) {
+	i := strings.LastIndex(path, "/")
+	if i <= 0 || i == len(path)-1 {
+		return "", path
+	}
+	return path[:i], path[i+1:]
 }
 
 // Run is the main action logic.
@@ -149,8 +177,11 @@ func Run(ctx context.Context, in Inputs) error {
 	}
 	log.Info(fmt.Sprintf("Successfully updated '%s' to %s", in.ComponentName, in.FixVersion))
 
-	prURL, err := CreateFixPR(ctx, PRConfig{
+	prURL, err := CreateFix(ctx, PRConfig{
 		Token:           in.GitHubToken,
+		GitLabToken:     in.GitLabToken,
+		GitLabHost:      in.GitLabHost,
+		GitLabProject:   in.GitLabProject,
 		Owner:           in.RepoOwner,
 		Repo:            in.RepoName,
 		BaseBranch:      in.BranchName,
@@ -164,7 +195,9 @@ func Run(ctx context.Context, in Inputs) error {
 	}
 
 	log.Info(fmt.Sprintf("Pull request ready: %s", prURL))
-	_ = os.WriteFile(os.Getenv("GITHUB_OUTPUT"), []byte("pr_url="+prURL+"\n"), 0644)
+	if out := os.Getenv("GITHUB_OUTPUT"); out != "" {
+		_ = os.WriteFile(out, []byte("pr_url="+prURL+"\n"), 0644)
+	}
 	return nil
 }
 
