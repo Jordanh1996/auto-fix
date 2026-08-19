@@ -14,6 +14,9 @@ inputs:
   github_token:
     description: 'GitHub token with write access to the target repository'
     required: true
+  repository:
+    description: 'owner/name to checkout and open the PR against. Defaults to GITHUB_REPOSITORY (the workflow repo). Required when this action runs from a central dispatcher repo.'
+    required: false
   branch_name:
     description: 'Branch the vulnerability was detected on. Used as the PR base. Defaults to "main".'
     required: false
@@ -36,6 +39,7 @@ runs:
     - name: Checkout scanned commit
       uses: actions/checkout@v4
       with:
+        repository: ${{ inputs.repository }}
         ref: ${{ inputs.commit_hash }}
         token: ${{ inputs.github_token }}
 
@@ -58,6 +62,7 @@ runs:
         INPUT_AFFECTED_VERSION: ${{ inputs.affected_version }}
         INPUT_FIX_VERSION: ${{ inputs.fix_version }}
         INPUT_GITHUB_TOKEN: ${{ inputs.github_token }}
+        INPUT_REPOSITORY: ${{ inputs.repository }}
         INPUT_BRANCH_NAME: ${{ inputs.branch_name }}
         INPUT_COMMIT_HASH: ${{ inputs.commit_hash }}
         INPUT_LOG_LEVEL: ${{ inputs.log_level }}
