@@ -12,9 +12,12 @@ import (
 	"golang.org/x/oauth2"
 )
 
-// PRConfig holds everything needed to create a fix PR.
+// PRConfig holds everything needed to create a fix PR or GitLab MR.
 type PRConfig struct {
 	Token           string
+	GitLabToken     string
+	GitLabHost      string
+	GitLabProject   string
 	Owner           string
 	Repo            string
 	BaseBranch      string
@@ -22,6 +25,13 @@ type PRConfig struct {
 	ComponentName   string
 	AffectedVersion string
 	FixVersion      string
+}
+
+func CreateFix(ctx context.Context, cfg PRConfig) (string, error) {
+	if cfg.GitLabToken != "" {
+		return CreateFixMR(ctx, cfg)
+	}
+	return CreateFixPR(ctx, cfg)
 }
 
 // CreateFixPR commits the current working-tree changes to a new branch and opens a PR.
@@ -121,11 +131,27 @@ func fixBranchName(componentName, fixVersion string) string {
 }
 
 func gitExec(args ...string) error {
-	log.Debug(fmt.Sprintf("Running: git %s", strings.Join(args, " ")))
+	return runGit(true, args...)
+}
+
+func gitExecRedacted(args ...string) error {
+	return runGit(false, args...)
+}
+
+func runGit(logArgs bool, args ...string) error {
+	if logArgs {
+		log.Debug(fmt.Sprintf("Running: git %s", strings.Join(args, " ")))
+	} else if len(args) > 0 {
+		log.Debug(fmt.Sprintf("Running: git %s (redacted)", args[0]))
+	}
 	cmd := exec.Command("git", args...)
 	output, err := cmd.CombinedOutput()
 	if err != nil {
-		return fmt.Errorf("git %s failed: %w\n%s", strings.Join(args, " "), err, string(output))
+		verb := "command"
+		if len(args) > 0 {
+			verb = args[0]
+		}
+		return fmt.Errorf("git %s failed: %w\n%s", verb, err, string(output))
 	}
 	return nil
 }
